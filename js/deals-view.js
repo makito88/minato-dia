@@ -75,7 +75,7 @@ const CSS=`.dw-modal{position:fixed;inset:0;z-index:60;background:rgba(20,24,28,
 .dw .sec{padding:11px 14px;border-bottom:1px solid var(--line)}.dw .sec:last-child{border-bottom:0}
 .dw .sec h5{margin:0 0 7px;font-size:12px;letter-spacing:.1em;color:var(--muted);font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .dw .sec h5 .v{margin-left:auto;letter-spacing:0;font-size:11px;border-radius:999px;padding:2px 8px;color:#fff}
-.dw .v.ok{background:var(--okc)}.dw .v.tight{background:var(--wtc)}.dw .v.over,.dw .v.none{background:var(--ngc)}.dw .v.na{background:var(--muted)}.dw .v.first,.dw .v.other{background:var(--wtc)}.dw .v.after{background:var(--okc)}
+.dw .v.ok{background:var(--okc)}.dw .v.tight{background:var(--wtc)}.dw .v.over,.dw .v.none,.dw .v.new{background:var(--ngc)}.dw .v.na{background:var(--muted)}.dw .v.first,.dw .v.other{background:var(--wtc)}.dw .v.after{background:var(--okc)}
 .dw table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}.dw th{font-weight:500;color:var(--muted);font-size:11px;text-align:right;padding:3px 5px;border-bottom:1px solid var(--line)}
 .dw td{padding:5px;border-bottom:1px solid var(--line);text-align:right}.dw th:first-child,.dw td:first-child{text-align:left}.dw tr:last-child td{border-bottom:0}
 .dw .terms{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:12.5px;line-height:1.5}.dw .terms dt{color:var(--muted);font-size:11.5px}.dw .terms dd{margin:0;overflow-wrap:anywhere}
@@ -90,7 +90,7 @@ const CSS=`.dw-modal{position:fixed;inset:0;z-index:60;background:rgba(20,24,28,
 .dw .slots i u{position:absolute;left:0;right:0;bottom:0;background:#7b8794}.dw .slots i.o u{background:var(--haul)}.dw .slots i.x{border-color:var(--ngc)}.dw .slots i.x u{background:var(--ngc)}
 .dw .money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .dw .money div{background:var(--paper);padding:7px 9px;min-width:0}.dw .money b{display:block;font-family:var(--f-mono);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dw .money span{font-size:10.5px;color:var(--muted)}
-.dw .money .p b{color:var(--okc)}.dw .money .m b{color:var(--ngc)}
+.dw .money .p b{color:var(--okc)}.dw .money .m b{color:var(--ngc)}.dw .pc{color:var(--okc)}.dw .mc{color:var(--ngc)}
 .dw .acts{display:flex;flex-wrap:wrap;gap:8px}
 .dw .acts button{font:inherit;font-size:13px;border-radius:999px;padding:8px 15px;min-height:40px;cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
 .dw .acts .go{background:var(--k);border-color:var(--k);color:#fff;font-weight:700}.dw .acts .go2{border-color:var(--k);color:var(--k);font-weight:700}.dw .acts .no{color:var(--ngc)}
@@ -147,6 +147,10 @@ function inputs(){const I=g(()=>minatoKiosk.flowInfo(),null);if(!I||I.err)return
   if(I.slip&&I.slip.items)for(const pid in I.slip.items){const L=I.lineOf[pid];if(L)F.own[L]=(F.own[L]||0)+(I.slip.items[pid][0]||0);}
   F.dealIn={};if(I.slip&&I.slip.deals)for(const id in I.slip.deals)for(const pid in I.slip.deals[id].it){const L=I.lineOf[pid];if(L)F.dealIn[L]=(F.dealIn[L]||0)+(I.slip.deals[id].it[pid][0]||0);}   /* 今夜の納品書にもう入っている契約の分（第2回） */
   const P={runs:(I.haiso&&I.haiso.runs)||[],trucks:g(()=>minatoKiosk.ccfg.slip.trucks,[]),H:g(()=>minatoHaiso.cfg,null)||{}};
+  /* 第6回（2026-12-12）：見込みを実際の計算にそろえる。積む便は時刻表で決まる便（binFor）、費用は配送会社の1日の計算をこの荷物ありとなしで回した差 */
+  {const cc=g(()=>minatoKiosk.ccfg,null),hi=cc&&window.HaisoCore&&window.CenterCore?g(()=>minatoKiosk.haisoInput(I.day),null):null;
+    if(cc){P.binOf=(to,w)=>DC().binFor(cc,P.H.handleMin||15,to,w);}
+    P.with=x=>hi?Object.assign({},P,{margin:bin=>g(()=>DC().haulMargin(HaisoCore,P.H,cc,CenterCore,hi,Object.assign({},x,{b:bin})),null)}):P;}
   return {F,P,slipNo:I.slip&&I.slip.no,day:I.day};}
 
 function what(o){const C=V.cfg,stn=s=>(C.stations||{})[s]||s;
@@ -172,18 +176,18 @@ function slots(used,add,cap){const n=Math.max(cap,Math.ceil(used+add)),out=[];fo
   out.push(`<i class="${a>0?'o':''}${x?' x':''}"><u style="height:${((u+a)*100).toFixed(0)}%;${u>0&&a>0?`background:linear-gradient(to top,#7b8794 ${(u/(u+a)*100).toFixed(0)}%,var(--haul) 0)`:''}"></u></i>`);}return `<div class="slots" aria-label="かご車">${out.join('')}</div>`;}
 
 function haulSec(x,o,title){const stn=s=>(V.cfg.stations||{})[s]||s;
-  const verdict={after:'自社の店のあとに寄れる',first:'先に寄れば間に合う',other:'港浜急送に頼む',none:'合う便がない'}[x.mode]||'';
+  const verdict={after:x.late>0?'寄れるが遅れる':'自社の店のあとに寄れる',first:'先に寄れば間に合う',other:'港浜急送に頼む',none:'合う便がない',new:'この荷物だけで1便'}[x.mode]||'';
   let body='';
   if(x.mode==='after'||x.mode==='first'){const r=x.run;body=`<p class="say">${esc(x.truck)}の<b>${esc(r.bin)}</b>（センター ${hm(r.depart)} 発）。いま積むかご車 <b>${r.carts}</b>／${r.cap}台、この荷物 <b>${o.carts}</b>台。</p>${slots(r.carts,o.carts,r.cap)}
-    <p class="say">${esc(stn(o.to))}駅に <b>${hm(x.arrive)}</b> ごろ着く見込み（希望 ${hm(o.win[0])}〜${hm(o.win[1])}${x.wait>0?`・${x.wait}分早いので待つ`:''}）。走る時間 +${x.addMin}分・+${x.km}km。</p>
+    <p class="say">${esc(stn(o.to))}駅に <b>${hm(x.arrive)}</b> ごろ着く見込み（希望 ${hm(o.win[0])}〜${hm(o.win[1])}${x.wait>0?`・${x.wait}分早いので待つ`:''}${x.late>0?`・<span style="color:var(--ngc)">約${x.late}分 遅れる</span>`:''}）。走る時間 +${x.addMin}分・+${x.km}km。${x.exact?`増える費用は配送会社の1日の計算をこの荷物ありとなしで回した差で <b>${N(x.cost)}</b>円（運転手の勤務・燃料・トラック・応援便）。`:''}</p>
     ${x.help?`<p class="say" style="color:var(--ngc)">かご車が足りないので、港浜急送の応援便がいります（1日 ${N(g(()=>minatoHaiso.cfg.otherFee.extra,15000))}円）。</p>`:''}
     <p class="say"><b>自社2店への影響：</b>${x.mode==='first'?`<span style="color:var(--wtc)">先に寄れば間に合いますが、この便の自社の店が約 <b>${x.ownDelay}</b>分 遅れます。契約では自社の店のあとに寄るので、相手には希望の時刻より遅れて着く見込みです</span>`:'自社の店のあとに寄るので、店に着く時刻は変わりません'}。</p>`;}
-  else body=`<p class="say">${esc(x.why||'')}</p>`;
+  else body=`<p class="say">${esc(x.why||'')}</p>${x.mode==='new'?`<p class="say">増える費用 <b>${N(x.cost)}</b>円${x.exact?'（配送会社の1日の計算をこの荷物ありとなしで回した差）':'（目安）'}。</p>`:''}`;
   return `<div class="sec"><h5>${esc(title)}<span class="v ${x.mode}">${verdict}</span></h5>${body}${x.runDay===false?'<p class="say small">きょうは運ばない曜日です（きょうの便で見積もっています）。</p>':''}</div>`;}
 
 function detail(o,inp){const C=V.cfg,we=gWe(),stn=s=>(C.stations||{})[s]||s,day=gDay(),S=state();
   const pt=(C.partners||[]).find(p=>p.id===o.partner)||{};
-  let terms='',outl='',money=null,period=o.days;
+  let terms='',outl='',money=null,period=o.days,hxv=null;
   if(o.kind==='sell'){
     terms=`<table><thead><tr><th>品</th><th>平日</th><th>土日</th><th>卸値</th><th>売店の仕入れ値</th></tr></thead><tbody>${o.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${N(i.wd)}</td><td>${N(i.we)}</td><td>${N(i.price)}円</td><td>${N(i.ref)}円</td></tr>`).join('')}</tbody></table>
       <dl class="terms" style="margin-top:8px"><dt>受け渡し</dt><dd>${esc(handName(o))}（${hm(o.handT)}${o.hand==='deliver'?`・${esc(stn(o.st))}駅の店へ`:''}）</dd><dt>期間</dt><dd>${o.days}運行日（お試しは${C.trial}日）</dd><dt>相手</dt><dd>${esc(pt.note||'')}</dd></dl>`;
@@ -196,15 +200,18 @@ function detail(o,inp){const C=V.cfg,we=gWe(),stn=s=>(C.stations||{})[s]||s,day=
           <p class="say">この相談は${we?'土日':'平日'} <b>${N(x.q)}</b>。${x.fit==='ok'?'締め切りまでに作れます。':`締め切りを約 <b>${x.overMin??'—'}</b>分 すぎる見込みです。${x.fit==='tight'?'足りない夜は、今までの取引先の分から減らせば間に合います。':'足りない夜は、契約の分も減ってしまいます。'}`}</p>
           <p class="say"><b>自社2店への影響：</b>足りない夜は 自社の売店 → 契約の取引先 → 今までの取引先 の順に作るので、自社の店の分は減りません。</p>
           <p class="say small">納品書 ${esc(inp.slipNo||'')} の結果から読んだ見込みです（工場の計算はやり直していません）。</p></div>`;}
-      if(o.hand==='deliver'&&!inp.err){const cpc=g(()=>minatoHaiso.cfg.perCart.factory,300),hx=DC().haulOutlook(C,{carts:Math.max(0.5,Math.round(DC().qtyOf(o,we)/cpc*2)/2),to:o.st,win:[o.handT-60,o.handT],cargo:'chill',dow:'all',fare:0},inp.P,we);
+      if(o.hand==='deliver'&&!inp.err){const cpc=g(()=>minatoHaiso.cfg.perCart.factory,300),dw=C.sell.deliverWin||60,hx=DC().haulOutlook(C,{carts:Math.max(0.5,Math.round(DC().qtyOf(o,we)/cpc*2)/2),to:o.st,win:[o.handT-dw,o.handT],cargo:'chill',dow:'all',fare:0},inp.P.with?inp.P.with({k:'sell',p:DC().qtyOf(o,we),to:o.st,w:[o.handT-dw,o.handT]}):inp.P,we);hxv=hx;
         outl+=haulSec(hx,{carts:Math.max(0.5,Math.round(DC().qtyOf(o,we)/cpc*2)/2),to:o.st,win:[o.handT-60,o.handT]},hOn()?'店まで届ける（みなと川運輸の便）':'店まで届ける（港浜急送）');}}
   }else{const cg=C.haul.cargo.find(x=>x.id===o.cargo)||{};
     terms=`<dl class="terms"><dt>荷物</dt><dd>${esc(cg.name)}・かご車 ${o.carts}台</dd><dt>積む場所</dt><dd>${esc(o.from)}</dd><dt>届け先</dt><dd>${esc(stn(o.to))}駅（${hm(o.win[0])}〜${hm(o.win[1])}）</dd>
       <dt>曜日</dt><dd>${esc(((C.haul.dow||[]).find(d=>d.id===o.dow)||{}).name||'')}</dd><dt>運賃</dt><dd>${N(o.fare)}円/日</dd><dt>期間</dt><dd>${o.days}運行日（お試しは${C.trial}日）</dd><dt>相手</dt><dd>${esc(pt.note||'')}</dd></dl>`;
     if(inp.err)outl=`<div class="sec"><h5>配送の見込み<span class="v na">まだ</span></h5><p class="say">${esc(inp.err)}</p></div>`;
-    else{const x=DC().haulOutlook(C,o,inp.P,we);money={rev:x.fare,cost:x.cost,profit:x.profit};outl=haulSec(x,o,'配送（みなと川運輸）の見込み');}}
+    else{const x=DC().haulOutlook(C,o,inp.P.with?inp.P.with({k:'haul',c:o.carts,to:o.to,w:o.win}):inp.P,we);money={rev:x.fare,cost:x.cost,profit:x.profit};outl=haulSec(x,o,'配送（みなと川運輸）の見込み');}}
+  const wk=o.kind==='sell'&&money?DC().sellWeek(C,o,money.own?ownFare():undefined):null;   /* 第6回：平日と土日の両方 */
   const mon=money?`<div class="sec"><h5>お金の見込み（1日・${o.kind==='sell'?'工場':'配送会社'}）</h5><div class="money"><div><b>${Y(money.rev)}</b><span>${o.kind==='sell'?'売上（卸値）':'運賃'}</span></div><div class="m"><b>${Y(money.cost)}</b><span>${o.kind==='sell'?(money.fee?`作る費用（仮の割合）＋${money.own?'みなと川運輸の運賃':'港浜急送'} ${N(money.fee)}円`:'作る費用（仮の割合）'):'増える燃料・運転手・応援'}</span></div><div class="${money.profit>=0?'p':'m'}"><b>${Y(money.profit)}</b><span>もうけ</span></div></div>
-    <p class="say small">${period}日つづけると、もうけは約 ${Y(money.profit*period)}（${we?'土日':'平日'}の数で計算）。${o.kind==='sell'&&money.ownRev?`同じ数を自社の売店に出したときの工場の手取りは ${Y(money.ownRev)}。`:''}</p></div>`:'';
+    ${wk?`<p class="say">平日のもうけ <b class="${wk.wd.profit>=0?'pc':'mc'}">${Y(wk.wd.profit)}</b>／日・土日のもうけ <b class="${wk.we.profit>=0?'pc':'mc'}">${Y(wk.we.profit)}</b>／日（土日は ${N(DC().qtyOf(o,true))}${o.line==='sand'?'パック':'個'}）。1週間でならすと <b class="${wk.avg>=0?'pc':'mc'}">${Y(wk.avg)}</b>／日。</p>${(wk.wd.profit>=0)!==(wk.we.profit>=0)?`<p class="say" style="color:var(--ngc)">${wk.we.profit<0?'土日は数が少ないので赤字です':'平日は赤字です'}${wk.wd.fee?'（届ける運賃は1回いくらで、数が少なくても同じ）':''}。引き受けた日が${we?'土日':'平日'}でも、契約の日には平日と土日の両方があります。</p>`:''}`:''}
+    ${hxv&&money.own&&hxv.exact?(()=>{const gp=money.profit+(money.fee||0)-hxv.cost;return `<p class="say"><b>グループ全体では：</b>工場のもうけ ${Y(money.profit)} ＋ 配送会社が受け取る運賃 ${Y(money.fee||0)} − 配送会社の増える費用 ${Y(hxv.cost)} ＝ <b class="${gp>=0?'pc':'mc'}">${Y(gp)}</b>／日（${we?'土日':'平日'}・きょうの便で計算）。${gp<0&&money.profit>=0?'<span style="color:var(--ngc)">工場は黒字でも、届けるための便の費用は配送会社が持つので、グループでは赤字です。</span>':''}</p>`;})():''}
+    <p class="say small">${period}日つづけると、もうけは約 ${Y((wk?wk.avg:money.profit)*period)}（${wk?'平日5日・土日2日でならした数':(we?'土日':'平日')+'の数'}で計算）。${o.kind==='sell'&&money.ownRev?`同じ数を自社の売店に出したときの工場の手取りは ${Y(money.ownRev)}。`:''}${o.kind==='haul'?'配送の費用は、きょうの便（自社の店の荷物の量）で計算しています。自社の店の荷物が少ない日は、この荷物のために便を出すので費用が増えることがあります。':''}</p></div>`:'';
   const rp=DC().repOf(C,S,o.partner),rx=(S.rep||{})[o.partner];
   const credit=`<div class="sec"><h5>相手からの信用<span class="v ${rp>=0.7?'ok':rp>=0.45?'tight':'over'}">${rp>=0.7?'厚い':rp>=0.45?'ふつう':'うすい'}</span></h5><div class="meter" aria-hidden="true"><u style="left:${C.rep.quit*100}%"></u><i style="left:${rp*100}%"></i></div>
     <p class="say small">${rx?`これまで ${rx[0]}日 取引・よくなかった日 ${rx[1]}日${rx[2]?`・こちらから解約 ${rx[2]}回`:''}。`:'まだ取引がありません（はじめは0.6）。'}信用は <b>${rp.toFixed(2)}</b>。高いほど値段の交渉と更新にうなずいてくれます。${C.rep.quit} を下回ると、相手から契約を打ち切られます。</p></div>`;
@@ -240,7 +247,7 @@ function cxDialog(S,day){const id=V.cxAsk;if(!id)return '';const c=DC().contract
 function contractsHtml(S,day){const C=V.cfg,stn=s=>(C.stations||{})[s]||s,list=DC().contracts(S,day).sort((a,b)=>({on:0,soon:1,done:2}[a.state]-{on:0,soon:1,done:2}[b.state])||b.at-a.at);
   if(!list.length)return '<div class="dw-empty">契約中の取引はまだありません。相談を引き受けると、ここに並びます。</div>';
   return `<div class="ct">${list.map(c=>{const o=c.of,len=Math.max(1,c.to-c.from+1),gone=Math.max(0,Math.min(len,day-c.from+1)),we=gWe();
-    const m=c.kind==='sell'?DC().sellMoney(C,o,we,ownFare()):{profit:o.fare};const st={on:'契約中',soon:'あすから',done:'終わった'}[c.state];
+    const wk=c.kind==='sell'?DC().sellWeek(C,o,ownFare()):null,m=c.kind==='sell'?wk[we?'we':'wd']:{profit:o.fare};const st={on:'契約中',soon:'あすから',done:'終わった'}[c.state];   /* 第6回：平日と土日の両方を出す */
     const w=c.kind==='sell'?`${esc(DC().LN[o.line]||o.line)} ${o.items.map(i=>esc(i.name)).join('・')}　平日 ${N(DC().qtyOf(o,false))}・土日 ${N(DC().qtyOf(o,true))}`:`かご車 ${o.carts}台 → ${esc(stn(o.to))}駅 ${hm(o.win[0])}〜${hm(o.win[1])}`;
     const tg=[c.leg?'<span class="tg pl">今までの形</span>':`<span class="tg">${c.trial?'お試し':'続ける'}</span>`,c.ng?`<span class="tg ok">交渉 ${c.ng[0]?'+'+Math.round(c.ng[0]*100)+'%':''}${c.ng[1]!==1?` 数${Math.round(c.ng[1]*100)}%`:''}</span>`:'',c.rn?`<span class="tg ok">更新 ${c.rn}回</span>`:'',
       c.cx?`<span class="tg nx">解約した（第${c.cx}日）</span>`:'',c.qt?`<span class="tg nx">相手から打ち切り（第${c.qt}日）</span>`:'',c.rf===c.to&&!c.cx?'<span class="tg nx">相手は更新しない</span>':''].join(' ');
@@ -248,7 +255,7 @@ function contractsHtml(S,day){const C=V.cfg,stn=s=>(C.stations||{})[s]||s,list=D
     const cta=(R||canX)?`<span class="cta">${R?`<button type="button" class="rn" data-rn="${esc(c.id)}">${R.len}日 更新を頼む（見込み ${Math.round(R.p*100)}%）</button>`:''}${canX?`<button type="button" class="cx" data-cxq="${esc(c.id)}">解約する…</button>`:''}</span>`:'';
     if(c.leg)return `<div class="ctr ${c.kind} ${c.state}"><span><b>${esc(o.name)}</b>　<span class="tg">${st}</span> ${tg}</span><span class="r">${N(DC().qtyOf(o,false))}個/日</span>
       <small>${w}<br>第${c.from}運行日から（期間なし）・工場の収支で選んでいた取引先。作る数は今までどおり工場の見込み（今までの取引先の分）に入り、お金も今までの形（グループの収支の行にはまだ出ない）。</small>${cta}</div>`;
-    return `<div class="ctr ${c.kind} ${c.state}"><span><b>${esc(o.name)}</b>　<span class="tg">${st}</span> ${tg}</span><span class="r">${c.kind==='sell'?'もうけ':'運賃'} ${Y(m.profit)}/日</span>
+    return `<div class="ctr ${c.kind} ${c.state}"><span><b>${esc(o.name)}</b>　<span class="tg">${st}</span> ${tg}</span><span class="r">${c.kind==='sell'?`もうけ 平日 <span class="${wk.wd.profit>=0?'pc':'mc'}">${Y(wk.wd.profit)}</span>・土日 <span class="${wk.we.profit>=0?'pc':'mc'}">${Y(wk.we.profit)}</span>/日（見込み）`:`運賃 ${Y(m.profit)}/日`}</span>
       <small>${w}<br>第${c.from}〜${c.to}運行日（${len}日・${gone}日目）・信用 ${DC().repOf(C,S,o.partner).toFixed(2)}・${c.kind==='sell'?gotLine(c):haulGot(c)}</small><span class="bar2"><u style="width:${(gone/len*100).toFixed(1)}%"></u></span>${cta}</div>`;}).join('')}</div>`;}
 
 /* 販売の契約の結果（第2回）：納品書のあとに積み上げた数（c.got）。まだ1日もなければ見込み */
@@ -285,13 +292,13 @@ function html(){if(!DC())return '<div class="card empty">窓口の計算を読�
   const box=DC().inbox(V.cfg,V.cat,S,day,now,V.pl),inp=inputs(),we=gWe();
   const flt={all:x=>true,sell:x=>x.kind==='sell',haul:x=>x.kind==='haul',hold:x=>x.st2==='hold'}[V.flt]||(()=>true),shown=box.filter(flt);
   if(!shown.some(o=>o.id===V.sel))V.sel=shown[0]?shown[0].id:null;const cur=shown.find(o=>o.id===V.sel);
-  const cs=DC().contracts(S,day),on=cs.filter(c=>c.state!=='done'&&!c.leg),prof=on.reduce((t,c)=>t+(c.kind==='sell'?DC().sellMoney(V.cfg,c.of,we,ownFare()).profit:c.of.fare),0);
+  const cs=DC().contracts(S,day),on=cs.filter(c=>c.state!=='done'&&!c.leg),prof=on.reduce((t,c)=>t+(c.kind==='sell'?DC().sellWeek(V.cfg,c.of,ownFare()).avg:c.of.fare),0);
   const cnt=k=>box.filter({sell:x=>x.kind==='sell',haul:x=>x.kind==='haul',hold:x=>x.st2==='hold'}[k]).length;
   const ra=DC().repAll(V.cfg,S),sl=DC().salesToday(V.cfg,S,day),ICON={ws:'🤝',door:'🚪'};
   const recent=Object.entries(S.dec).filter(([id,d])=>d[0]!=='hold').sort((a,b)=>b[1][1]-a[1][1]).slice(0,6);
   return cxDialog(S,day)+`<div class="dw">
     <div class="dw-hero"><h3>相談の受信箱</h3><p>ほかの会社から「品を売ってほしい」「荷物を運んでほしい」という相談が届きます。工場（港浜フーズ）のラインの空きと、みなと川運輸の便のかご車の空きを見て、引き受けるか決めます。相談は運行日ごとに決まった乱数で届きます（相手の名前はすべて架空・数は仮）。</p>
-      <div class="dw-kpi"><div><b>${box.length}</b><span>返事を待つ相談</span></div><div class="s"><b>${cnt('sell')}</b><span>販売の相談</span></div><div class="h"><b>${cnt('haul')}</b><span>配送の相談</span></div><div><b>${Y(prof)}</b><span>契約中・これから ${on.length}件の1日（販売のもうけ＋配送の運賃・見込み）</span></div></div></div>
+      <div class="dw-kpi"><div><b>${box.length}</b><span>返事を待つ相談</span></div><div class="s"><b>${cnt('sell')}</b><span>販売の相談</span></div><div class="h"><b>${cnt('haul')}</b><span>配送の相談</span></div><div><b>${Y(prof)}</b><span>契約中・これから ${on.length}件の1日（販売のもうけ〈平日5日・土日2日でならす〉＋配送の運賃・見込み）</span></div></div></div>
     ${V.msg?`<div class="flash ${V.msg[0]}" role="status"><span>${V.msg[1]}</span><button type="button" data-msgx aria-label="閉じる">×</button></div>`:''}
     <div class="dw-sales"><div><h4>自分から動く（営業）</h4><p>動くと1〜3日あとに相談が届きます。費用はその日のお金に入ります（グループの収支）。1運行日に1回ずつ。</p></div>
       <div class="gauge"><span>窓口の信用（取引した相手の平均）</span><b>${ra.toFixed(2)}</b><div class="meter" aria-hidden="true"><u style="left:${V.cfg.rep.quit*100}%"></u><i style="left:${ra*100}%"></i></div></div>

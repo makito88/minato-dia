@@ -104,13 +104,26 @@ function haulOutlook(cfg,o,P,we){const H=(P&&P.H)||{},res={carts:o.carts,fare:o.
     const spare=+(Math.max(0,(r.cap||10)-(r.carts||0))).toFixed(1);
     return {id:r.id,bin:r.bin,depart:r.depart,last:last?last.arrive:null,after,first,ownDelay,spare,carts:r.carts||0,cap:r.cap||10,detour};});
   const W=o.win||[0,1440],inW=t=>t<=W[1];
-  let best=opts.filter(x=>inW(x.after)).sort((a,b)=>Math.abs(a.after-W[0])-Math.abs(b.after-W[0]))[0],how='after';
+  /* 第6回（2026-12-12）：実際に積む便（binFor・時刻表だけで決まる）にそろえる。P.binOf がなければ前と同じ（いちばん合う便を探す） */
+  const want=P&&P.binOf?P.binOf(o.to,W):null,pool=want?opts.filter(x=>x.bin===want):opts;res.bin=want;
+  if(want&&!pool.length){const m=P.margin?P.margin(want):null,est=costOf(mTo*2+hd,+(mTo*2*kpm).toFixed(1));
+    Object.assign(res,{mode:'new',why:`この荷物は時刻表で${want}に積みます。きょうの${want}は${tr.name||tr.id}に自社の店の荷物がないので、この荷物だけのために1便走らせることになります（運転手の勤務も1つ増えることがあります）`,cost:m?m.cost:est,exact:!!m,help:!!(m&&m.help),opts});res.profit=res.fare-res.cost;return res;}
+  let best=pool.filter(x=>inW(x.after)).sort((a,b)=>Math.abs(a.after-W[0])-Math.abs(b.after-W[0]))[0],how='after';
+  if(!best&&want)best=pool[0];   /* 実際は自社の店のあとに寄る（先には寄らない）。間に合わなくても同じ便 */
   if(!best){best=opts.filter(x=>inW(x.first)).sort((a,b)=>a.ownDelay-b.ownDelay)[0];how='first';}
   if(!best){res.mode='none';res.why=runs.length?'この時刻に届けられる便がありません（港浜急送に頼む形）':'この駅へのトラックは、きょう走っていません（新しく便を出すか、港浜急送）';res.cost=fee;res.profit=res.fare-fee;res.opts=opts;return res;}
   const arr=how==='after'?best.after:best.first,addMin=hd+best.detour*2,km=+(best.detour*2*kpm).toFixed(1),help=o.carts>best.spare;
-  const cost=costOf(addMin,km)+(help?fee:0);
-  Object.assign(res,{mode:how,run:best,arrive:arr,wait:Math.max(0,W[0]-arr),addMin,km,help,ownDelay:how==='first'?best.ownDelay:0,cost,profit:res.fare-cost,opts});
+  let cost=costOf(addMin,km)+(help?fee:0),exact=false,hp=help;
+  const m=P&&P.margin?P.margin(best.bin):null;if(m){cost=m.cost;exact=true;hp=m.help;}   /* 第6回：配送会社の1日の計算を、この荷物ありとなしで回した差（実際の費用と同じ計算） */
+  Object.assign(res,{mode:how,run:best,arrive:arr,late:want&&arr>W[1]?Math.round(arr-W[1]):0,wait:Math.max(0,W[0]-arr),addMin,km,help:hp,ownDelay:how==='first'?best.ownDelay:0,cost,exact,profit:res.fare-cost,opts});
   return res;}
+/* 第6回（2026-12-12）：配送の見込みを実際の計算にそろえる。HaisoCore.dayPlan を、この荷物（x＝dayHauls の1件の形 {k,c|p,to,w,b}）ありとなしで回した差。
+   増える費用＝自社の便の費用（燃料・運転手の勤務・トラックの持ち費）の差＋契約の荷物の応援便。返すもの：{cost, help}（回せなければ null） */
+function haulMargin(HC,H,ccfg,CC,hi,x){if(!HC||!hi||!x||x.o||!x.b)return null;const st=haulStops({est:x},H&&H.perCart).map(s=>Object.assign(s,{key:x.to+'-dz',deal:'est'}));if(!st.length)return null;
+  const P0=HC.dayPlan(H,ccfg,CC,hi),P1=HC.dayPlan(H,ccfg,CC,Object.assign({},hi,{stores:(hi.stores||[]).concat(st)})),a=P0.sum,b=P1.sum;
+  return {cost:Math.round((b.cost-a.cost)+((b.dfee||0)-(a.dfee||0))),help:(b.dfee||0)>(a.dfee||0)};}
+/* 第6回（2026-12-12）：販売の契約の1日のもうけを、平日と土日の両方で。avg＝1週間（平日5日・土日2日）でならした1日。土日の数が少ないと、届ける運賃（1回いくら）は同じなので赤字になりやすい */
+function sellWeek(cfg,o,ownFare){const wd=sellMoney(cfg,o,false,ownFare),we=sellMoney(cfg,o,true,ownFare);return {wd,we,avg:Math.round((wd.profit*5+we.profit*2)/7)};}
 
 /* ---------- 第2回（2026-11-12）：販売の契約を工場とお金へ（橋 deals-to-factory・deals-to-money。つなぐのは js/links/deals-to-*.js） ----------
    その運行日の契約の注文：契約の数（平日 wd・土日 we）のまわりで、保存の種と運行日と契約の id から決まった乱数で少しゆれる（cfg.sell.wobble・仮）。
@@ -226,7 +239,7 @@ function renewInfo(cfg,S,c,day){if(!c||c.leg||c.cx||c.qt||c.rf===c.to)return nul
 function renew(cfg,S,id,day){const c=(S.deals||[]).find(x=>x.id===id),R=renewInfo(cfg,S,c,day);if(!R)return null;const ok=rngOf('renew',S.seed,c.id,c.to)()<R.p;
   if(!ok){c.rf=c.to;return {ok:false,p:R.p};}c.to=Math.max(c.to,day)+R.len;c.trial=false;c.rn=(c.rn||0)+1;return {ok:true,p:R.p,to:c.to};}
 
-const api={buildSell,buildHaul,repOf,repAll,repAdd,quitCheck,salesDo,salesToday,salesCost,salesOffers,legacyOffers,migrate,negoChance,modOf,negotiate,cancel,renewInfo,renew,dayHauls,binFor,haulStops,haulResults,recordHaul,ownDeliverFare,dayOrders,dealMoney,record,hashS,rngOf,catalog,offersOn,newState,valid,inbox,decide,snap,stateOf,contracts,prune,qtyOf,committed,sellOutlook,sellMoney,haulOutlook,LN};
+const api={haulMargin,sellWeek,buildSell,buildHaul,repOf,repAll,repAdd,quitCheck,salesDo,salesToday,salesCost,salesOffers,legacyOffers,migrate,negoChance,modOf,negotiate,cancel,renewInfo,renew,dayHauls,binFor,haulStops,haulResults,recordHaul,ownDeliverFare,dayOrders,dealMoney,record,hashS,rngOf,catalog,offersOn,newState,valid,inbox,decide,snap,stateOf,contracts,prune,qtyOf,committed,sellOutlook,sellMoney,haulOutlook,LN};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.DealsCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
